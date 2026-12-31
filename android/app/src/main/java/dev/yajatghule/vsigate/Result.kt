@@ -1,18 +1,22 @@
 package dev.yajatghule.vsigate
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
 @Composable
 fun ResultScreen(model: AppModel) {
@@ -23,6 +27,13 @@ fun ResultScreen(model: AppModel) {
         true -> Tone.caneSoft
         false -> Tone.rustSoft
         null -> Tone.paper
+    }
+    // the field is light, so the status bar icons turn dark while this screen shows
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val bars = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        bars.isAppearanceLightStatusBars = true
+        onDispose { bars.isAppearanceLightStatusBars = false }
     }
     Surface(Modifier.fillMaxSize(), color = field, contentColor = Tone.ink) {
         Column(Modifier.background(field).safeDrawingPadding().padding(24.dp)) {

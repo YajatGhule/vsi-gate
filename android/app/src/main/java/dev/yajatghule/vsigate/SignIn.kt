@@ -3,6 +3,7 @@ package dev.yajatghule.vsigate
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,6 +15,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 @Composable
@@ -26,7 +29,7 @@ fun PhoneScreen(model: AppModel) = Page {
             onValue = model::typePhone,
             label = "Phone number",
             type = ContentType.PhoneNumberNational,
-            prefix = "+91 ",
+            prefix = "+91",
             isError = model.error != null,
             onDone = model::requestCode,
         )
@@ -44,6 +47,7 @@ fun CodeScreen(model: AppModel) = Page(onBack = { model.go(Screen.Phone) }) {
             when (model.channel) {
                 "whatsapp" -> "A 6 digit code was sent on WhatsApp to $number"
                 "phone" -> "A 6 digit code was sent by SMS to $number"
+                "email" -> "A 6 digit code was sent to the email saved for this number"
                 else -> "Test mode: ask the admin for the code on the Test codes page"
             },
             color = Tone.ink2,
@@ -93,8 +97,9 @@ private fun NumberField(
             contentDescription = if (prefix != null) "$label, after plus 91" else label
         },
         label = { Text(label) },
-        prefix = prefix?.let { { Text(it) } },
-        textStyle = MaterialTheme.typography.titleLarge,
+        // leadingIcon stays visible while the field is empty, the prefix slot does not
+        leadingIcon = prefix?.let { { Text(it, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleLarge) } },
+        textStyle = MaterialTheme.typography.titleLarge.copy(letterSpacing = 2.sp),
         singleLine = true,
         isError = isError,
         shape = MaterialTheme.shapes.small,

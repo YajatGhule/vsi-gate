@@ -47,7 +47,7 @@ fun HomeScreen(model: AppModel) {
             val today = LocalDate.now(KOLKATA)
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp)) {
                 item {
-                    Column(Modifier.padding(start = 4.dp, bottom = 16.dp)) {
+                    Column(Modifier.padding(bottom = 16.dp)) {
                         Text(me.person.name, style = MaterialTheme.typography.titleLarge)
                         Text(
                             listOf(me.person.code, me.person.department).filter { it.isNotBlank() }.joinToString(", "),
@@ -90,8 +90,8 @@ fun HomeScreen(model: AppModel) {
         onDismissRequest = { confirm = false },
         title = { Text("Sign out?") },
         text = { Text("You will need a new code to sign in again") },
-        confirmButton = { LinkButton("Sign out", { confirm = false; model.signOut() }) },
-        dismissButton = { LinkButton("Cancel", { confirm = false }) },
+        confirmButton = { TextButton({ confirm = false; model.signOut() }) { Text("Sign out") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
     )
 }
 
