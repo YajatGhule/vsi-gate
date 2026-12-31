@@ -91,7 +91,11 @@ fun MainButton(text: String, onClick: () -> Unit, busy: Boolean = false, icon: I
 
 @Composable
 fun LinkButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
-    TextButton(onClick, Modifier.heightIn(min = 48.dp), enabled = enabled, shape = MaterialTheme.shapes.small) {
+    // no side padding, so the label starts on the same line as the text above it
+    TextButton(
+        onClick, Modifier.heightIn(min = 48.dp), enabled = enabled, shape = MaterialTheme.shapes.small,
+        contentPadding = PaddingValues(vertical = 8.dp),
+    ) {
         Text(text)
     }
 }

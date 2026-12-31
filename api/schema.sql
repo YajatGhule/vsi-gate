@@ -5,9 +5,11 @@ CREATE TABLE IF NOT EXISTS people (
   code text NOT NULL UNIQUE,
   category text NOT NULL CHECK (category IN ('staff','student','visitor')),
   department text NOT NULL DEFAULT '',
+  email text,
   active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE people ADD COLUMN IF NOT EXISTS email text;
 CREATE TABLE IF NOT EXISTS gates (
   id serial PRIMARY KEY,
   name text NOT NULL,

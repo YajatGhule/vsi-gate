@@ -16,12 +16,13 @@ Folders: `api/` (one Neon Function, TypeScript, also serves the portal), `portal
 - Code: 6 digits from crypto random, 5 minute life, 5 attempts, 30 s between requests, 5 per hour per phone. Stored as HMAC. Single use.
 - Sessions: 32 random bytes; only the SHA-256 is stored. Person 30 days (Bearer). Admin 12 hours (cookie `vsi_admin`, HttpOnly, Secure, SameSite=Strict, Path=/).
 - Deactivating a person deletes their sessions and blocks sign-in and scans. History is kept.
+- Email is optional per person, trimmed, lowercased, at most 100 characters. An empty string clears it. People still sign in with their phone number. Only the admin and the person themselves can read it, and it is not in events or the events CSV.
 - Times are stored as timestamptz, sent as ISO 8601 UTC, shown in Asia/Kolkata. "Today" means the Kolkata day.
-- `OTP_CHANNEL`: `demo` (code kept readable in `otps.demo_code` for the portal's Test codes page, nothing sent), `whatsapp` (Meta Cloud API authentication template), `phone` (SMS Gateway for Android, an institute phone's own SIM). `demo_code` stays null outside demo.
+- `OTP_CHANNEL`: `demo` (code kept readable in `otps.demo_code` for the portal's Test codes page, nothing sent), `whatsapp` (Meta Cloud API authentication template), `phone` (SMS Gateway for Android, an institute phone's own SIM), `email` (Brevo, to the email saved for the person). `demo_code` stays null outside demo.
 
 ## Tables
 
-- people(id serial pk, name, phone unique, code text unique, category 'staff'|'student'|'visitor', department, active bool default true, created_at)
+- people(id serial pk, name, phone unique, code text unique, category 'staff'|'student'|'visitor', department, email null, active bool default true, created_at)
 - gates(id serial pk, name, key_version int default 1, active bool default true)
 - events(id bigserial pk, person_id fk, gate_id fk null, direction 'in'|'out', source 'scan'|'admin', at timestamptz default now()), index (person_id, id desc), index (at)
 - otps(id bigserial pk, person_id fk, code_hash, demo_code null, attempts int default 0, used bool default false, created_at, expires_at)
@@ -30,10 +31,10 @@ Folders: `api/` (one Neon Function, TypeScript, also serves the portal), `portal
 ## API
 
 JSON everywhere. Errors: `{"error":"<code>","message":"<plain sentence for the user>"}` with 400, 401, 403, 404, 409 or 429.
-Person = `{id,name,phone,code,category,department,active}`. Event = `{id,direction,source,at,gate,person:{id,name,code,category,department}}` where gate is the name or null.
+Person = `{id,name,phone,code,category,department,email,active}` where email is a string or null. Event = `{id,direction,source,at,gate,person:{id,name,code,category,department}}` where gate is the name or null.
 
 App
-- POST /api/otp/request `{phone}` -> `{channel,expiresInSeconds:300}`. Errors: invalid_phone, not_registered (403), wait (429)
+- POST /api/otp/request `{phone}` -> `{channel,expiresInSeconds:300}`. Errors: invalid_phone, not_registered (403), no_email (409, email channel with no saved email), wait (429), send_failed (502)
 - POST /api/otp/verify `{phone,code}` -> `{token,person}`. Errors: wrong_code, code_expired
 - GET /api/me (Bearer) -> `{person,inside,last:Event|null}`; 401 when the session is gone
 - GET /api/me/events (Bearer) -> `{events:[...]}` latest 50
@@ -48,9 +49,9 @@ Admin (cookie; every non-GET also requires header `X-VSI: 1`)
 - GET /api/admin/me -> `{ok:true,channel}`
 - GET /api/admin/summary -> `{insideCount,entriesToday,exitsToday,byCategory:{staff,student,visitor},hours:[{hour:0-23,in,out}],recent:[Event x 12]}`; byCategory counts people inside
 - GET /api/admin/inside -> `{people:[Person + {since,gate}]}`
-- GET /api/admin/people?q= -> `{people:[Person + {inside}]}`
-- POST /api/admin/people `{name,phone,code,category,department}`; PATCH /api/admin/people/:id with any of those or `active`. Errors: duplicate (409)
-- POST /api/admin/people/import `{csv}` header `name,phone,code,category,department` -> `{added,errors:[{line,message}]}`; good rows are added, bad rows reported; max 2000 rows
+- GET /api/admin/people?q= -> `{people:[Person + {inside}]}`, q also matches email
+- POST /api/admin/people `{name,phone,code,category,department}`; PATCH /api/admin/people/:id with any of those or `active`. Both also take an optional `email`. Errors: duplicate (409)
+- POST /api/admin/people/import `{csv}` header `name,phone,code,category,department`, optionally followed by `,email` -> `{added,errors:[{line,message}]}`; good rows are added, bad rows reported; max 2000 rows
 - POST /api/admin/people/:id/correct `{direction}` -> `{event}`, for a missed scan; refused with 409 if it equals the current state
 - GET /api/admin/events?from=YYYY-MM-DD&to=YYYY-MM-DD&q=&gate=&before=<id> -> `{events:[100],next:<id>|null}`
 - GET /api/admin/events.csv, same filters, no paging. Prefix cells starting with = + - @ tab with `'`

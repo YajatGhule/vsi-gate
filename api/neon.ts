@@ -15,6 +15,8 @@ export default defineConfig({
         SMSGATE_URL: { value: process.env.SMSGATE_URL, required: false },
         SMSGATE_USER: { value: process.env.SMSGATE_USER, required: false },
         SMSGATE_PASSWORD: { value: process.env.SMSGATE_PASSWORD, required: false },
+        BREVO_API_KEY: { value: process.env.BREVO_API_KEY, required: false },
+        EMAIL_FROM: { value: process.env.EMAIL_FROM, required: false },
       },
     },
   },

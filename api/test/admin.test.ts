@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
 import { seed } from "../src/seed-data.ts";
 import { parseCsv } from "../src/util.ts";
 import { setup } from "./helpers.ts";
@@ -169,4 +172,39 @@ test("seed", async () => {
   assert.equal(await count("gates"), 3);
   assert.ok((await count("events")) > 300);
   assert.equal(await count("events WHERE at > '2026-03-10T14:00:00Z'"), 0);
+});
+
+test("email: add, clear, search, both CSV headers, never in the register", async () => {
+  const { db, admin } = await setup();
+  const a = await admin();
+  const fields = { name: "Asha", phone: "9876543210", code: "S1", category: "student", department: "" };
+  const added = await a("POST", "/api/admin/people", { ...fields, email: "  Asha@Example.COM " });
+  const { id } = added.body.person;
+  assert.equal(added.body.person.email, "asha@example.com");
+  for (const email of ["asha", "a@b", "a b@c.de", "a@b@c.de", "x".repeat(95) + "@ex.com", 5])
+    assert.equal((await a("PATCH", `/api/admin/people/${id}`, { email })).status, 400, String(email));
+  assert.equal((await a("GET", "/api/admin/people?q=example.com")).body.people.length, 1);
+  await a("POST", `/api/admin/people/${id}/correct`, { direction: "in" });
+  for (const path of ["events", "events.csv", "summary"]) assert.ok(!(await a("GET", `/api/admin/${path}`)).text.includes("example.com"), path);
+  assert.equal((await a("PATCH", `/api/admin/people/${id}`, { name: "Asha P" })).body.person.email, "asha@example.com");
+  assert.equal((await a("PATCH", `/api/admin/people/${id}`, { email: "" })).body.person.email, null);
+
+  const five = await a("POST", "/api/admin/people/import", { csv: "name,phone,code,category,department\nB,9000000002,B1,staff,Lab" });
+  assert.equal(five.body.added, 1);
+  const six = await a("POST", "/api/admin/people/import", {
+    csv: "name,phone,code,category,department,email\nC,9000000003,C1,staff,Lab,C@Example.com\nD,9000000004,D1,staff,Lab,\nE,9000000005,E1,staff,Lab,nope\nF,9000000006,F1,staff,Lab",
+  });
+  assert.equal(six.body.added, 2);
+  assert.deepEqual(six.body.errors.map((e: any) => e.line), [4, 5]);
+  const rows = await db.q("SELECT email FROM people WHERE code IN ('B1','C1','D1') ORDER BY code");
+  assert.deepEqual(rows.map((r) => r.email), [null, "c@example.com", null]);
+});
+
+test("schema adds email to an existing people table", async () => {
+  const pg = new PGlite();
+  const schema = readFileSync(join(import.meta.dirname, "../schema.sql"), "utf8");
+  await pg.exec(schema);
+  await pg.exec("ALTER TABLE people DROP COLUMN email; INSERT INTO people (name, phone, code, category) VALUES ('A','+919000000001','A','staff')");
+  await pg.exec(schema);
+  assert.deepEqual((await pg.query("SELECT name, email FROM people")).rows, [{ name: "A", email: null }]);
 });

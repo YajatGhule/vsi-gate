@@ -9,13 +9,13 @@ import type { Env } from "../src/otp.ts";
 export const SECRET = "test-secret-test-secret-test-secret";
 const schema = readFileSync(join(import.meta.dirname, "../schema.sql"), "utf8");
 
-export async function setup(env: Env = {}, whatsappApi?: string) {
+export async function setup(env: Env = {}, mockUrl?: string) {
   const pg = new PGlite();
   await pg.exec(schema);
   await pg.exec(schema); // idempotent
   const db = pgliteDb(pg);
   const clock = { t: Date.parse("2026-03-10T06:00:00Z") };
-  const app = createApp({ db, env: { APP_SECRET: SECRET, ADMIN_PASSWORD: "pw", ...env }, now: () => new Date(clock.t), whatsappApi });
+  const app = createApp({ db, env: { APP_SECRET: SECRET, ADMIN_PASSWORD: "pw", ...env }, now: () => new Date(clock.t), whatsappApi: mockUrl, brevoApi: mockUrl });
 
   async function call(method: string, path: string, opts: { body?: unknown; token?: string; cookie?: string; headers?: Record<string, string> } = {}) {
     const headers: Record<string, string> = { ...opts.headers };

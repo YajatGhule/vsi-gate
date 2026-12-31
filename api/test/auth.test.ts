@@ -156,3 +156,54 @@ test("a channel without its settings refuses to start", async () => {
   await assert.rejects(setup({ OTP_CHANNEL: "phone" }), /SMSGATE_USER, SMSGATE_PASSWORD/);
   await assert.rejects(setup({ OTP_CHANNEL: "sms" }), /OTP_CHANNEL/);
 });
+
+const EMAIL_ENV = { OTP_CHANNEL: "email", BREVO_API_KEY: "key", EMAIL_FROM: "gate@example.com" };
+
+test("email sender posts to Brevo, and only the signed in person sees the address", async (t) => {
+  const mock = await mockServer(201);
+  t.after(mock.close);
+  const { call, addPerson, db } = await setup(EMAIL_ENV, mock.url);
+  const p = await addPerson();
+  await db.q("UPDATE people SET email = 'asha@example.com'");
+  const asked = await call("POST", "/api/otp/request", { body: { phone: p.phone } });
+  assert.deepEqual(asked.body, { channel: "email", expiresInSeconds: 300 });
+  const [sent] = mock.requests;
+  assert.equal(sent.url, "/smtp/email");
+  assert.equal(sent.headers["api-key"], "key");
+  assert.deepEqual(sent.body.sender, { name: "VSI Gate", email: "gate@example.com" });
+  assert.deepEqual(sent.body.to, [{ email: "asha@example.com" }]);
+  assert.equal(sent.body.subject, "Your VSI Gate code");
+  const code = /\d{6}/.exec(sent.body.textContent)![0];
+  assert.ok(sent.body.htmlContent.includes(code));
+  assert.match(sent.body.textContent, /5 minutes/);
+  assert.equal((await db.q("SELECT demo_code FROM otps"))[0].demo_code, null);
+
+  const wrong = await call("POST", "/api/otp/verify", { body: { phone: p.phone, code: code === "000000" ? "111111" : "000000" } });
+  assert.ok(!wrong.text.includes("asha"));
+  const ok = await call("POST", "/api/otp/verify", { body: { phone: p.phone, code } });
+  assert.equal(ok.body.person.email, "asha@example.com");
+  assert.equal((await call("GET", "/api/me", { token: ok.body.token })).body.person.email, "asha@example.com");
+});
+
+test("missing email and provider failure leave no code and leak nothing", async (t) => {
+  const mock = await mockServer(400);
+  t.after(mock.close);
+  const logged: string[] = [];
+  t.mock.method(console, "error", (...args: unknown[]) => logged.push(args.join(" ")));
+  const { call, addPerson, db } = await setup(EMAIL_ENV, mock.url);
+  const p = await addPerson();
+  const request = () => call("POST", "/api/otp/request", { body: { phone: p.phone } });
+
+  const none = await request();
+  assert.equal(none.status, 409);
+  assert.deepEqual(none.body, { error: "no_email", message: "No email is saved for this number. Ask the security office to add it" });
+  assert.equal(mock.requests.length, 0);
+
+  await db.q("UPDATE people SET email = 'asha@example.com'");
+  const failed = await request();
+  assert.equal(failed.body.error, "send_failed");
+  assert.ok(!failed.text.includes("asha"));
+  assert.equal((await db.q("SELECT * FROM otps")).length, 0);
+  assert.deepEqual(logged, ["otp send failed: email provider answered 400"]);
+  await assert.rejects(setup({ OTP_CHANNEL: "email" }), /BREVO_API_KEY, EMAIL_FROM/);
+});

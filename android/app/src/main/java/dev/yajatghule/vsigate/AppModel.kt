@@ -126,7 +126,8 @@ class AppModel(app: Application, private val saved: SavedStateHandle) : AndroidV
 
     fun scan(qr: String) {
         val t = token ?: return
-        if (busy) return
+        // the camera can deliver one more frame after the result is in and before it is torn down
+        if (busy || screen != Screen.Scan) return
         busy = true
         viewModelScope.launch {
             outcome = try {
