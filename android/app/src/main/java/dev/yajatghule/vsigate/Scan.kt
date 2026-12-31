@@ -8,12 +8,19 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +78,7 @@ fun ScanScreen(model: AppModel) = Page(onBack = { model.go(Screen.Home) }) {
             Camera { text ->
                 if (text.startsWith("VSI-")) model.scan(text) else wrong = true
             }
+            Brackets()
         }
         Text(
             when {
@@ -83,6 +91,23 @@ fun ScanScreen(model: AppModel) = Page(onBack = { model.go(Screen.Home) }) {
         )
         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
+}
+
+/** Four corners around the area the scanner reads, which is the middle 80% of the shorter side. */
+@Composable
+private fun Brackets() = Canvas(Modifier.fillMaxSize()) {
+    val half = size.minDimension * 0.4f
+    val arm = 40.dp.toPx()
+    val corners = Path()
+    for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) {
+        val corner = center + Offset(x * half, y * half)
+        corners.moveTo(corner.x, corner.y - y * arm)
+        corners.lineTo(corner.x, corner.y)
+        corners.lineTo(corner.x - x * arm, corner.y)
+    }
+    // the dark edge keeps the white corners visible over a white gate screen
+    drawPath(corners, Tone.navy, style = Stroke(8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(corners, Color.White, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 @Composable
