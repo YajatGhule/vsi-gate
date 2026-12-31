@@ -12,6 +12,7 @@ export interface Options {
   qrWindow?: number;
   now?: () => Date;
   whatsappApi?: string;
+  brevoApi?: string;
 }
 
 class ApiError extends Error {
@@ -59,8 +60,8 @@ const CSP =
   "default-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 const CATEGORIES = ["staff", "student", "visitor"];
-const PERSON = "p.id, p.name, p.phone, p.code, p.category, p.department, p.active";
-const person = (r: any) => ({ id: r.id, name: r.name, phone: r.phone, code: r.code, category: r.category, department: r.department, active: r.active });
+const PERSON = "p.id, p.name, p.phone, p.code, p.category, p.department, p.email, p.active";
+const person = (r: any) => ({ id: r.id, name: r.name, phone: r.phone, code: r.code, category: r.category, department: r.department, email: r.email, active: r.active });
 
 const EVENTS = `SELECT e.id, e.direction, e.source, e.at, g.name AS gate, p.id AS person_id, p.name, p.code, p.category, p.department
   FROM events e JOIN people p ON p.id = e.person_id LEFT JOIN gates g ON g.id = e.gate_id`;
@@ -89,9 +90,16 @@ function text(value: unknown, label: string, required = true): string {
   return s!;
 }
 
+function emailAddress(value: unknown): string | null {
+  const s = typeof value === "string" ? value.trim().toLowerCase() : value === null ? "" : undefined;
+  if (s === "") return null;
+  if (!s || s.length > 100 || !/^[^\s@\0]+@[^\s@\0]+\.[^\s@\0]+$/.test(s)) fail(400, "invalid", "Enter a valid email address");
+  return s!;
+}
+
 /** Validates the person fields present in body. `all` requires every field, as for a new person. */
 function personFields(body: Record<string, unknown>, all: boolean) {
-  const out: Record<string, string | boolean> = {};
+  const out: Record<string, string | boolean | null> = {};
   const has = (k: string) => all || body[k] !== undefined;
   if (has("name")) out.name = text(body.name, "name");
   if (has("phone")) out.phone = normalizePhone(body.phone) ?? fail(400, "invalid_phone", "Enter a 10 digit mobile number");
@@ -101,6 +109,7 @@ function personFields(body: Record<string, unknown>, all: boolean) {
     out.category = CATEGORIES.includes(c) ? c : fail(400, "invalid", "Category must be staff, student or visitor");
   }
   if (has("department")) out.department = text(body.department, "department", false);
+  if (body.email !== undefined) out.email = emailAddress(body.email);
   if (!all && body.active !== undefined) {
     out.active = typeof body.active === "boolean" ? body.active : fail(400, "invalid", "Active must be true or false");
   }
@@ -114,22 +123,23 @@ const duplicate = (e: any): never => {
 };
 
 export const CSV_HEADER = ["name", "phone", "code", "category", "department"];
+const COLUMNS = [...CSV_HEADER, "email"];
+const INSERT_PERSON = "INSERT INTO people AS p (name, phone, code, category, department, email) VALUES ($1,$2,$3,$4,$5,$6)";
+const values = (f: Record<string, unknown>) => COLUMNS.map((k) => f[k] ?? null);
 export async function importPeople(q: Query, csv: unknown) {
   if (typeof csv !== "string") fail(400, "bad_csv", "Choose a CSV file");
   const [header, ...rows] = parseCsv(csv as string);
-  if (header?.cells.map((c) => c.trim().toLowerCase()).join() !== CSV_HEADER.join())
-    fail(400, "bad_csv", `The first line must be ${CSV_HEADER.join(",")}`);
+  const given = header?.cells.map((c) => c.trim().toLowerCase()) ?? [];
+  const columns = given.length === COLUMNS.length ? COLUMNS : CSV_HEADER;
+  if (given.join() !== columns.join()) fail(400, "bad_csv", `The first line must be ${CSV_HEADER.join(",")}, with email as an optional last column`);
   if (rows.length > 2000) fail(400, "too_many_rows", "Import at most 2000 rows at a time");
   let added = 0;
   const errors: { line: number; message: string }[] = [];
   for (const { line, cells } of rows) {
     try {
-      if (cells.length !== CSV_HEADER.length) fail(400, "invalid", "Expected 5 columns with matching quotes");
-      const f = personFields(Object.fromEntries(CSV_HEADER.map((k, i) => [k, cells[i]])), true);
-      const inserted = await q(
-        "INSERT INTO people (name, phone, code, category, department) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id",
-        CSV_HEADER.map((k) => f[k]),
-      );
+      if (cells.length !== columns.length) fail(400, "invalid", `Expected ${columns.length} columns with matching quotes`);
+      const f = personFields(Object.fromEntries(columns.map((k, i) => [k, cells[i]])), true);
+      const inserted = await q(`${INSERT_PERSON} ON CONFLICT DO NOTHING RETURNING id`, values(f));
       if (!inserted.length) fail(409, "duplicate", DUPLICATE);
       added++;
     } catch (e) {
@@ -143,7 +153,7 @@ export async function importPeople(q: Query, csv: unknown) {
 type Ctx = { req: Request; url: URL; id: string; body: () => Promise<Record<string, unknown>> };
 type Auth = "none" | "person" | "admin";
 
-export function createApp({ db, env, files, qrWindow = 30, now = () => new Date(), whatsappApi }: Options) {
+export function createApp({ db, env, files, qrWindow = 30, now = () => new Date(), whatsappApi, brevoApi }: Options) {
   const secret = env.APP_SECRET ?? "";
   const password = env.ADMIN_PASSWORD ?? "";
   if (secret.length < 32) throw new Error("APP_SECRET must be at least 32 characters");
@@ -224,6 +234,7 @@ export function createApp({ db, env, files, qrWindow = 30, now = () => new Date(
 
   route("POST", "/api/otp/request", "none", async ({ body }) => {
     const p = await activePerson((await body()).phone);
+    if (channel === "email" && !p.email) fail(409, "no_email", "No email is saved for this number. Ask the security office to add it");
     const code = String(randomInt(1_000_000)).padStart(6, "0");
     const t = now();
     const id = await db.tx(async (q) => {
@@ -241,7 +252,7 @@ export function createApp({ db, env, files, qrWindow = 30, now = () => new Date(
       return row.id;
     });
     try {
-      await sendOtp(env, p.phone, code, whatsappApi);
+      await sendOtp(env, p, code, { whatsappApi, brevoApi });
     } catch (e) {
       await db.q("DELETE FROM otps WHERE id = $1", [id]);
       console.error("otp send failed:", e instanceof Error ? e.message : "unknown");
@@ -372,7 +383,7 @@ export function createApp({ db, env, files, qrWindow = 30, now = () => new Date(
     const q = url.searchParams.get("q")?.trim().replaceAll("\0", "");
     const rows = await db.q(
       `SELECT ${PERSON}, coalesce(l.direction = 'in', false) AS inside FROM people p LEFT JOIN (${LAST}) l ON l.person_id = p.id
-       ${q ? "WHERE p.name ILIKE $1 OR p.code ILIKE $1 OR p.phone ILIKE $1 OR p.department ILIKE $1" : ""} ORDER BY p.name, p.id`,
+       ${q ? "WHERE p.name ILIKE $1 OR p.code ILIKE $1 OR p.phone ILIKE $1 OR p.department ILIKE $1 OR p.email ILIKE $1" : ""} ORDER BY p.name, p.id`,
       q ? [like(q)] : [],
     );
     return { people: rows.map((r) => ({ ...person(r), inside: r.inside })) };
@@ -381,10 +392,7 @@ export function createApp({ db, env, files, qrWindow = 30, now = () => new Date(
   route("POST", "/api/admin/people", "admin", async ({ body }) => {
     const f = personFields(await body(), true);
     const [row] = await db
-      .q(
-        `INSERT INTO people AS p (name, phone, code, category, department) VALUES ($1,$2,$3,$4,$5) RETURNING ${PERSON}`,
-        CSV_HEADER.map((k) => f[k]),
-      )
+      .q(`${INSERT_PERSON} RETURNING ${PERSON}`, values(f))
       .catch(duplicate);
     return { person: person(row) };
   });
