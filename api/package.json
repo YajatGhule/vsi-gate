@@ -11,8 +11,8 @@
     "pretypecheck": "npm run build",
     "typecheck": "tsc",
     "test": "node --import tsx --test test/*.test.ts",
-    "migrate": "tsx --env-file-if-exists=../.env.local src/migrate.ts",
-    "seed": "tsx --env-file-if-exists=../.env.local src/seed.ts"
+    "migrate": "tsx --env-file-if-exists=.env.local src/migrate.ts",
+    "seed": "tsx --env-file-if-exists=.env.local src/seed.ts"
   },
   "dependencies": {
     "@neon/config": "1.16.0",
