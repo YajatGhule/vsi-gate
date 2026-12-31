@@ -1,0 +1,13 @@
+node_modules/
+.env*
+!.env.example
+.neon
+graphify-out/
+api/src/static.gen.ts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.jks
+.shots/
