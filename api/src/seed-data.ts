@@ -31,12 +31,11 @@ export async function seed(db: Db, csv = readFileSync(SEED_CSV, "utf8"), now = n
       });
     }
     events.sort((a, b) => a.at - b.at);
-    for (const e of events)
-      await q("INSERT INTO events (person_id, gate_id, direction, source, at) VALUES ($1,$2,$3,'scan',$4)", [
-        e.person,
-        e.gate,
-        e.direction,
-        new Date(e.at),
-      ]);
+    // One statement, because a round trip per event takes minutes against a remote database.
+    await q(
+      `INSERT INTO events (person_id, gate_id, direction, source, at)
+       SELECT person, gate, direction, 'scan', at FROM unnest($1::int[], $2::int[], $3::text[], $4::timestamptz[]) AS e(person, gate, direction, at) ORDER BY at`,
+      [events.map((e) => e.person), events.map((e) => e.gate), events.map((e) => e.direction), events.map((e) => new Date(e.at).toISOString())],
+    );
   });
 }
