@@ -129,7 +129,8 @@ const table = (heads, rows) => h('table', { class: 'cards' },
   h('thead', null, h('tr', null, heads.map(x => h('th', { scope: 'col' }, x || h('span', { class: 'skip' }, 'Actions'))))),
   h('tbody', null, rows));
 const cell = (label, ...kids) => h('td', { 'data-label': label }, ...kids);
-const who = p => h('td', null, h('span', { class: 'name' }, p.name), h('span', { class: 'sub' }, `${p.code} · ${cap(p.category)}${p.department ? ' · ' + p.department : ''}`));
+const who = p => h('td', null, h('span', { class: 'name' }, p.name), h('span', { class: 'sub' }, `${p.code} · ${cap(p.category)}${p.department ? ' · ' + p.department : ''}`),
+  p.email && h('span', { class: 'sub' }, p.email));
 const act = (label, person, onclick, cls) => h('button', { type: 'button', class: cls, 'aria-label': `${label}: ${person}`, onclick }, label);
 
 function mark(p, direction, done) {
@@ -232,6 +233,7 @@ function personForm(p, done) {
     input('Name', 'name'), input('Phone', 'phone', { type: 'tel', inputmode: 'tel' }), input('Code', 'code'),
     h('label', null, 'Category', h('select', { name: 'category' }, ['staff', 'student', 'visitor'].map(c => h('option', { value: c, selected: p?.category === c }, cap(c))))),
     input('Department', 'department', { required: false }),
+    input('Email', 'email', { type: 'email', maxlength: 100, required: false }),
   ], p ? 'Save' : 'Add person', async form => {
     const body = Object.fromEntries(new FormData(form));
     await api('/api/admin/people' + (p ? '/' + p.id : ''), p ? 'PATCH' : 'POST', body);
@@ -244,8 +246,8 @@ function importCsv(done) {
   const file = h('input', { type: 'file', accept: '.csv,text/csv', required: true });
   const result = h('div', { 'aria-live': 'polite' });
   ask('Import people from CSV', [
-    h('p', null, `The first line must be ${FIELDS}. Up to 2000 rows`),
-    h('button', { type: 'button', onclick: () => save(new Blob([`${FIELDS}\nAsha Pawar,9000000101,STF-101,staff,Soil Science\nNikhil Jadhav,9000000102,STU-101,student,Sugar Technology\n`], { type: 'text/csv' }), 'vsi-people-sample.csv') }, 'Download sample CSV'),
+    h('p', null, `The first line must be ${FIELDS}, with email as an optional last column. Up to 2000 rows`),
+    h('button', { type: 'button', onclick: () => save(new Blob([`${FIELDS},email\nAsha Pawar,9000000101,STF-101,staff,Soil Science,asha@example.com\nNikhil Jadhav,9000000102,STU-101,student,Sugar Technology,\n`], { type: 'text/csv' }), 'vsi-people-sample.csv') }, 'Download sample CSV'),
     h('label', null, 'CSV file', file), result,
   ], 'Import', async () => {
     const r = await api('/api/admin/people/import', 'POST', { csv: await file.files[0].text() });
