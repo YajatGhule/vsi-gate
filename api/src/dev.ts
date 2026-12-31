@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join, resolve, sep } from "node:path";
@@ -6,14 +6,13 @@ import { Readable } from "node:stream";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "./app.ts";
 import { pgliteDb } from "./db.ts";
-import { seed, SEED_CSV } from "./seed-data.ts";
+import { seed } from "./seed-data.ts";
 
 const portal = resolve(import.meta.dirname, "../../portal");
 const pg = new PGlite();
 await pg.exec(readFileSync(join(import.meta.dirname, "../schema.sql"), "utf8"));
 const db = pgliteDb(pg);
-if (!existsSync(SEED_CSV)) console.warn("seed/people.csv is missing, seeding one person with phone 9000000001");
-await seed(db, existsSync(SEED_CSV) ? undefined : "name,phone,code,category,department\nDemo person,9000000001,D1,staff,Demo");
+await seed(db);
 
 const app = createApp({
   db,

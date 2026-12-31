@@ -4,7 +4,7 @@ import { importPeople } from "./app.ts";
 import type { Db } from "./db.ts";
 import { istDate, istDayStart } from "./util.ts";
 
-export const SEED_CSV = join(import.meta.dirname, "../../seed/people.csv");
+export const SEED_CSV = join(import.meta.dirname, "../seed/people.csv");
 
 /** People from the CSV, three gates, and a register for the past week up to now. */
 export async function seed(db: Db, csv = readFileSync(SEED_CSV, "utf8"), now = new Date()) {
