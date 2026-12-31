@@ -34,3 +34,13 @@ Run `neon link` first on a new machine, and check that it names the `vsi-gate` p
 3. Deploy again.
 
 The phone must stay charged and online. Numbers and codes pass through the gateway's server, so use its private server mode before handling real people.
+
+## Send codes by email
+
+1. In [Brevo](https://www.brevo.com/), verify a sender address and create an API key.
+2. In `api/.env.local` set `OTP_CHANNEL=email`, `BREVO_API_KEY` and `EMAIL_FROM` (the verified address).
+3. On a database that already exists, run `cd api && npm run migrate` to add the email column.
+4. Deploy again.
+5. Add each person's email in the portal, or as a last `email` column in the CSV.
+
+People still sign in with their phone number. Someone without a saved email is told to ask the security office.
