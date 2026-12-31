@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- two gate posts with caps -->
+    <path android:fillColor="#FFFFFF" android:pathData="M33,42h10v36h-10z M65,42h10v36h-10z M31,33h14v6h-14z M63,33h14v6h-14z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:pathData="M43,53H65 M43,67H65" />
+</vector>

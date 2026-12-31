@@ -1,0 +1,8 @@
+<resources>
+    <color name="navy">#1F2B6C</color>
+    <color name="paper">#F6F6F2</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/navy</item>
+    </style>
+</resources>
