@@ -1,0 +1,23 @@
+html,body{height:100%;overflow:hidden}
+body{background:var(--navy);color:#fff}
+/* --qr is the side of the white square, sized so both orientations fit without scrolling */
+main{--qr:min(100dvh - 80px,56vw);height:100dvh;display:flex;align-items:center;justify-content:center;gap:5vw;padding:24px}
+.code{display:grid;gap:16px;width:var(--qr);flex:none}
+#qr,#status{width:var(--qr);height:var(--qr);background:#fff;border-radius:12px}
+#qr{display:block;image-rendering:pixelated}
+#status{display:grid;place-items:center;padding:24px;text-align:center;color:var(--ink);font-size:22px;font-weight:500}
+progress{appearance:none;width:100%;height:4px;border:0;border-radius:2px;background:#46508A;overflow:hidden}
+progress::-webkit-progress-bar{background:#46508A}
+progress::-webkit-progress-value{background:#fff}
+progress::-moz-progress-bar{background:#fff}
+.info{display:grid;gap:12px;max-width:400px;min-width:0}
+.mark{font-size:22px;font-weight:600;color:#C9CDE4}
+h1{font-size:40px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+#time{font-size:40px;font-weight:400;line-height:1.2}
+.say{font-size:22px;line-height:1.4;text-wrap:balance}
+.demo{color:#C9CDE4}
+@media (orientation:portrait){
+main{--qr:min(100vw - 48px,100dvh - 420px);flex-direction:column;gap:20px;text-align:center}
+.info{gap:8px;justify-items:center;max-width:560px}
+}
+@media (max-height:520px){h1,#time{font-size:28px}.say{font-size:17px}.info{gap:4px}}
